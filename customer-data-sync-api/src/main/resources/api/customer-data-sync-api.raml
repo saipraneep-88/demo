@@ -1,0 +1,40 @@
+#%RAML 1.0
+ title: customer-data-sync-api
+ version: v1
+ mediaType: application/json
+ baseUri: /api
+
+ types:
+   CustomerTypes: !include types/types.raml
+   Customer: CustomerTypes.Customer
+   CustomerUpsertRequest: CustomerTypes.CustomerUpsertRequest
+
+ /customers:
+   post:
+     description: Retrieve from Snowflake and Kafka, merge, insert into Snowflake
+     body:
+       application/json:
+         type: CustomerUpsertRequest
+     responses:
+       201:
+         body:
+           application/json:
+             type: Customer
+   /{id}:
+     uriParameters:
+       id:
+         type: string
+     get:
+       description: Fetch customer details from Snowflake and Kafka
+       responses:
+         200:
+           body:
+             application/json:
+               type: Customer
+     put:
+       description: Retrieve from Snowflake and Kafka; update Snowflake fields with Kafka data and persist
+       responses:
+         200:
+           body:
+             application/json:
+               type: Customer

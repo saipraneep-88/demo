@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:kafka="http://www.mulesoft.org/schema/mule/kafka"
+      xmlns:db="http://www.mulesoft.org/schema/mule/db"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/kafka http://www.mulesoft.org/schema/mule/kafka/current/mule-kafka.xsd
+        http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
+
+    <!-- HTTP Listener Config -->
+    <http:listener-config name="httpListenerConfig" doc:name="HTTP Listener Config">
+        <http:listener-connection host="0.0.0.0" port="${http.port}"/>
+    </http:listener-config>
+
+    <!-- Kafka Config -->
+    <kafka:config name="kafkaConfig" doc:name="Kafka Config">
+        <kafka:connection bootstrapServers="${kafka.bootstrapServers}"/>
+        <kafka:consumer-property key="group.id" value="${kafka.groupId}"/>
+    </kafka:config>
+
+    <!-- DB Config for Snowflake via JDBC URL -->
+    <db:config name="snowflakeDbConfig" doc:name="Snowflake DB Config">
+        <db:generic-connection url="${snowflake.url}" user="${snowflake.user}" password="${snowflake.password}"/>
+    </db:config>
+
+</mule>
