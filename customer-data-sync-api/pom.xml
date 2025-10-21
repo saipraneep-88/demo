@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.example</groupId>
+  <artifactId>customer-data-sync-api</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>mule-application</packaging>
+  <name>customer-data-sync-api</name>
+  
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <mule.runtime.version>4.4.0</mule.runtime.version>
+    <mule.maven.plugin.version>3.7.1</mule.maven.plugin.version>
+
+    <!-- Connector versions (adjust as needed in your environment) -->
+    <kafka.connector.version>5.8.0</kafka.connector.version>
+    <db.connector.version>1.13.0</db.connector.version>
+    <objectstore.connector.version>1.2.0</objectstore.connector.version>
+
+    <!-- JDBC driver for Snowflake when using DB connector -->
+    <snowflake.jdbc.version>3.13.32</snowflake.jdbc.version>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.mule.tools.maven</groupId>
+        <artifactId>mule-maven-plugin</artifactId>
+        <version>${mule.maven.plugin.version}</version>
+        <extensions>true</extensions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <dependencies>
+    <!-- HTTP, Core and other modules come with the runtime -->
+
+    <!-- Kafka Connector (Mule 4) -->
+    <dependency>
+      <groupId>com.mulesoft.connectors</groupId>
+      <artifactId>mule-kafka-connector</artifactId>
+      <version>${kafka.connector.version}</version>
+      <classifier>mule-plugin</classifier>
+    </dependency>
+
+    <!-- DB Connector (for Snowflake via JDBC) -->
+    <dependency>
+      <groupId>org.mule.connectors</groupId>
+      <artifactId>mule-db-connector</artifactId>
+      <version>${db.connector.version}</version>
+      <classifier>mule-plugin</classifier>
+    </dependency>
+
+    <!-- Object Store Module -->
+    <dependency>
+      <groupId>org.mule.connectors</groupId>
+      <artifactId>mule-objectstore-connector</artifactId>
+      <version>${objectstore.connector.version}</version>
+      <classifier>mule-plugin</classifier>
+    </dependency>
+
+    <!-- Snowflake JDBC driver -->
+    <dependency>
+      <groupId>net.snowflake</groupId>
+      <artifactId>snowflake-jdbc</artifactId>
+      <version>${snowflake.jdbc.version}</version>
+    </dependency>
+  </dependencies>
+
+  <repositories>
+    <repository>
+      <id>mulesoft-releases</id>
+      <name>MuleSoft Releases</name>
+      <url>https://repository.mulesoft.org/nexus/content/repositories/releases/</url>
+      <layout>default</layout>
+    </repository>
+  </repositories>
+  <pluginRepositories>
+    <pluginRepository>
+      <id>mulesoft-releases</id>
+      <name>MuleSoft Releases</name>
+      <url>https://repository.mulesoft.org/nexus/content/repositories/releases/</url>
+      <layout>default</layout>
+    </pluginRepository>
+  </pluginRepositories>
+</project>

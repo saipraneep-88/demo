@@ -1,0 +1,13 @@
+{
+  "minMuleVersion": "4.4.0",
+  "secureProperties": [
+    "snowflake.password"
+  ],
+  "classLoaderModelLoaderDescriptor": {
+    "id": "mule",
+    "attributes": {
+      "exportedPackages": [],
+      "exportedResources": []
+    }
+  }
+}

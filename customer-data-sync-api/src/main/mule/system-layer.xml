@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:kafka="http://www.mulesoft.org/schema/mule/kafka"
+      xmlns:db="http://www.mulesoft.org/schema/mule/db"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/kafka http://www.mulesoft.org/schema/mule/kafka/current/mule-kafka.xsd
+        http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- Snowflake: get by id -->
+    <flow name="sys-snowflake-get-customer">
+        <set-variable variableName="customerId" value="#[attributes.uriParams.id default (payload.id default null)]"/>
+        <db:select config-ref="snowflakeDbConfig" doc:name="Select Customer">
+            <db:sql><![CDATA[
+                SELECT ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE
+                FROM ${snowflake.table}
+                WHERE ID = :id
+            ]]></db:sql>
+            <db:input-parameters><![CDATA[{
+                id: vars.customerId
+            }]]></db:input-parameters>
+        </db:select>
+        <ee:transform doc:name="Row to Object">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var row = (payload[0] default null)
+---
+(row default {}) match {
+  case null -> null,
+  else -> {
+    id: (row.ID as String),
+    firstName: row.FIRST_NAME as String,
+    lastName: row.LAST_NAME as String,
+    email: row.EMAIL as String,
+    phone: row.PHONE as String
+  }
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <set-variable variableName="snowflakeCustomer" value="#[payload]"/>
+    </flow>
+
+    <!-- Snowflake: insert -->
+    <flow name="sys-snowflake-insert-customer">
+        <db:insert config-ref="snowflakeDbConfig" doc:name="Insert Customer">
+            <db:sql><![CDATA[
+                INSERT INTO ${snowflake.table} (ID, FIRST_NAME, LAST_NAME, EMAIL, PHONE)
+                VALUES (:id, :firstName, :lastName, :email, :phone)
+            ]]></db:sql>
+            <db:input-parameters><![CDATA[{
+                id: vars.mergedCustomer.id,
+                firstName: vars.mergedCustomer.firstName,
+                lastName: vars.mergedCustomer.lastName,
+                email: vars.mergedCustomer.email,
+                phone: vars.mergedCustomer.phone
+            }]]></db:input-parameters>
+        </db:insert>
+    </flow>
+
+    <!-- Snowflake: update -->
+    <flow name="sys-snowflake-update-customer">
+        <db:update config-ref="snowflakeDbConfig" doc:name="Update Customer">
+            <db:sql><![CDATA[
+                UPDATE ${snowflake.table}
+                SET FIRST_NAME = :firstName,
+                    LAST_NAME = :lastName,
+                    EMAIL = :email,
+                    PHONE = :phone
+                WHERE ID = :id
+            ]]></db:sql>
+            <db:input-parameters><![CDATA[{
+                id: vars.mergedCustomer.id,
+                firstName: vars.mergedCustomer.firstName,
+                lastName: vars.mergedCustomer.lastName,
+                email: vars.mergedCustomer.email,
+                phone: vars.mergedCustomer.phone
+            }]]></db:input-parameters>
+        </db:update>
+    </flow>
+
+    <!-- Kafka: retrieve customer-like message (simplified poll by key/id) -->
+    <flow name="sys-kafka-get-customer">
+        <set-variable variableName="customerId" value="#[attributes.uriParams.id default (payload.id default null)]"/>
+        <!-- In practice, Kafka is append-only; this is a simplification: poll last message(s) and filter by id -->
+        <kafka:consume config-ref="kafkaConfig" topic="${kafka.topic}" numberOfRecords="1" timeout="2000"/>
+        <ee:transform doc:name="Parse Kafka Record">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+import * from dw::Crypto
+output application/json
+---
+(payload default []) match {
+  case arr if sizeOf(arr) > 0 ->
+    do {
+      var value = arr[0].value default null
+      ---
+      (value default null) match {
+        case null -> null,
+        else ->
+          // value is bytes; try to interpret as JSON string
+          (read((value as String), "application/json") default null)
+      }
+    }
+  else -> null
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <ee:transform doc:name="Filter by ID">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+(payload default null) match {
+  case obj -> if ((obj.id default null) as String == (vars.customerId as String)) obj else null,
+  else -> null
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <set-variable variableName="kafkaCustomer" value="#[payload]"/>
+    </flow>
+
+</mule>

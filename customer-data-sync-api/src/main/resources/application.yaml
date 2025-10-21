@@ -1,0 +1,14 @@
+http:
+  port: "8081"
+  basePath: "/api"
+
+kafka:
+  bootstrapServers: "localhost:9092"
+  topic: "customers"
+  groupId: "customer-data-sync-api"
+
+snowflake:
+  url: "jdbc:snowflake://<account>.snowflakecomputing.com/?db=<db>&schema=<schema>&warehouse=<warehouse>&role=<role>"
+  user: "<username>"
+  password: "<password>"
+  table: "CUSTOMERS"

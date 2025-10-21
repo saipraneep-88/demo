@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+
+    <!-- Helper: merge two customer objects; Kafka data wins on conflicts for PUT -->
+    <ee:transform doc:name="Merge Customers (Kafka overrides)">
+        <ee:message>
+            <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var snowflake = payload.snowflake default {}
+var kafka = payload.kafka default {}
+---
+{
+  id: (kafka.id as String) default (snowflake.id as String) default attributes.queryParams.id default attributes.uriParams.id,
+  firstName: (kafka.firstName as String) default (snowflake.firstName as String) default null,
+  lastName: (kafka.lastName as String) default (snowflake.lastName as String) default null,
+  email: (kafka.email as String) default (snowflake.email as String) default null,
+  phone: (kafka.phone as String) default (snowflake.phone as String) default null
+}
+]]></ee:set-payload>
+        </ee:message>
+    </ee:transform>
+
+    <flow name="process-get-customer">
+        <flow-ref name="sys-snowflake-get-customer"/>
+        <flow-ref name="sys-kafka-get-customer"/>
+        <ee:transform doc:name="Aggregate Result">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  id: attributes.uriParams.id,
+  snowflake: vars.snowflakeCustomer,
+  kafka: vars.kafkaCustomer
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <flow-ref name="merge-customers-common"/>
+    </flow>
+
+    <flow name="process-post-customer">
+        <flow-ref name="sys-snowflake-get-customer"/>
+        <flow-ref name="sys-kafka-get-customer"/>
+        <ee:transform doc:name="Aggregate to Insert">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  snowflake: vars.snowflakeCustomer,
+  kafka: vars.kafkaCustomer
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <flow-ref name="merge-customers-common"/>
+        <set-variable variableName="mergedCustomer" value="#[payload]"/>
+        <flow-ref name="sys-snowflake-insert-customer"/>
+        <set-payload value="#[vars.mergedCustomer]"/>
+    </flow>
+
+    <flow name="process-put-customer">
+        <flow-ref name="sys-snowflake-get-customer"/>
+        <flow-ref name="sys-kafka-get-customer"/>
+        <ee:transform doc:name="Aggregate to Update">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  id: attributes.uriParams.id default payload.id,
+  snowflake: vars.snowflakeCustomer,
+  kafka: vars.kafkaCustomer
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+        <flow-ref name="merge-customers-common"/>
+        <set-variable variableName="mergedCustomer" value="#[payload]"/>
+        <flow-ref name="sys-snowflake-update-customer"/>
+        <set-payload value="#[vars.mergedCustomer]"/>
+    </flow>
+
+    <!-- Reusable subflow: merges current payload.snowflake and payload.kafka into unified customer -->
+    <sub-flow name="merge-customers-common">
+        <ee:transform doc:name="Merge">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var snowflake = payload.snowflake default {}
+var kafka = payload.kafka default {}
+---
+{
+  id: (kafka.id as String) default (snowflake.id as String) default attributes.uriParams.id,
+  firstName: (kafka.firstName as String) default (snowflake.firstName as String) default null,
+  lastName: (kafka.lastName as String) default (snowflake.lastName as String) default null,
+  email: (kafka.email as String) default (snowflake.email as String) default null,
+  phone: (kafka.phone as String) default (snowflake.phone as String) default null
+}
+]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+    </sub-flow>
+
+</mule>
